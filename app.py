@@ -61,12 +61,11 @@ def kayit():
     finally:
         cur.close()
         conn.close()
-
-@app.route('/api/giris', methods=['POST'])
-def giris():
-    """Oyuncu girişi"""
+@app.route('/api/kayit', methods=['POST'])
+def kayit():
     data = request.json
     kullanici = data['kullanici_adi']
+    email = data.get('email', '')
     sifre = data['sifre']
     
     sifrelenmis = sifrele(sifre)
@@ -74,14 +73,23 @@ def giris():
     conn = psycopg2.connect(DB_URL)
     cur = conn.cursor()
     
-    cur.execute(
-        'SELECT id, coin, admin, bloklandi FROM players WHERE kullanici_adi = %s AND sifre = %s',
-        (kullanici, sifrelenmis)
-    )
-    oyuncu = cur.fetchone()
-    
-    cur.close()
-    conn.close()
+    try:
+        cur.execute(
+            'INSERT INTO players (kullanici_adi, email, sifre) VALUES (%s, %s, %s)',
+            (kullanici, email, sifrelenmis)
+        )
+        conn.commit()
+        return jsonify({'basarili': True, 'mesaj': 'Kayıt başarılı!'})
+    except Exception as e:
+        if 'duplicate key' in str(e):
+            if 'kullanici_adi' in str(e):
+                return jsonify({'basarili': False, 'mesaj': 'Bu kullanıcı adı zaten var!'})
+            elif 'email' in str(e):
+                return jsonify({'basarili': False, 'mesaj': 'Bu email zaten kayıtlı!'})
+        return jsonify({'basarili': False, 'mesaj': 'Bir hata oluştu!'})
+    finally:
+        cur.close()
+        conn.close()
     
     if oyuncu:
         if oyuncu[3]:  # bloklandi kontrolü
@@ -248,4 +256,5 @@ def oda_ac():
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
+
     app.run(host='0.0.0.0', port=port)
